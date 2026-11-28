@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { loadDashboard } from "../../../data";
+import { Icon } from "../../../icons";
 import { Thumb } from "../../../ui";
 
 export default async function NewAutomationPage() {
@@ -17,6 +18,14 @@ export default async function NewAutomationPage() {
           <p className="muted">Step 1 of 2: choose the reel whose commenters should get your link.</p>
         </div>
       </header>
+
+      <Link href="/automations/next-reel" className="panel next-reel">
+        <Icon name="calendar" size={20} />
+        <div>
+          <strong>Reel not posted yet?</strong>
+          <div className="item-sub">Set up a Next reel automation. It switches on with the first comment on the next reel you publish.</div>
+        </div>
+      </Link>
 
       {videosError && <p className="err">Could not load your videos. Check IG_ACCESS_TOKEN, then click Reconnect.</p>}
       {!videosError && videos.length === 0 && <p className="muted">No videos found on this account.</p>}

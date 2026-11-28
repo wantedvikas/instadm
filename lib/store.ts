@@ -46,6 +46,18 @@ export const getRule = (mediaId: string) => redis.hget<Rule>("rules", mediaId);
 export const setRule = (mediaId: string, rule: Rule) => redis.hset("rules", { [mediaId]: rule });
 export const deleteRule = (mediaId: string) => Promise.all([redis.hdel("rules", mediaId), redis.del(`events:${mediaId}`)]);
 
+/**
+ * "Next reel": a rule set up before the reel exists. The first comment on a reel published after
+ * createdAt attaches it as a normal per-reel rule.
+ * shortcut: one waiting automation at a time; add caption matching if several reels get scheduled at once.
+ */
+export type NextReel = { rule: Rule; createdAt: number };
+export const getNextReel = () => redis.get<NextReel>("nextReel");
+export const setNextReel = (n: NextReel) => redis.set("nextReel", n);
+export const deleteNextReel = () => redis.del("nextReel");
+/** Atomic read-and-remove, so two simultaneous first comments can't both attach it. */
+export const takeNextReel = () => redis.getdel<NextReel>("nextReel");
+
 // shortcut: keeps the latest 1000 events per video; move to a real database if videos get more comments than that.
 export async function logEvent(mediaId: string, e: DmEvent) {
   await redis.lpush(`events:${mediaId}`, e);

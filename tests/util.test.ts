@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { change, daily, firstDm, matchesKeyword, pickLine, summarize, readSigned, signValue, verifySignature } from "../lib/util.ts";
+import { change, daily, firstDm, isFreshReel, matchesKeyword, pickLine, summarize, readSigned, signValue, verifySignature } from "../lib/util.ts";
 
 test("keywords", () => {
   assert.ok(matchesKeyword("anything", ""));
@@ -70,4 +70,13 @@ test("daily + change", () => {
 test("pickLine", () => {
   assert.equal(pickLine("a\n\n b \nc", () => 0.5), "b");
   assert.equal(pickLine("  \n", () => 0), null);
+});
+
+test("next reel only attaches to videos published after it was set up", () => {
+  const since = Date.parse("2026-11-28T10:00:00Z");
+  assert.ok(isFreshReel({ media_type: "VIDEO", timestamp: "2026-11-28T10:05:00+0000" }, since));
+  assert.ok(isFreshReel({ media_type: "VIDEO", timestamp: "2026-11-28T10:00:00+0000" }, since));
+  assert.ok(!isFreshReel({ media_type: "VIDEO", timestamp: "2026-11-27T09:00:00+0000" }, since)); // old reel
+  assert.ok(!isFreshReel({ media_type: "IMAGE", timestamp: "2026-11-28T11:00:00+0000" }, since)); // photo post
+  assert.ok(!isFreshReel({ media_type: "VIDEO" }, since)); // no timestamp
 });

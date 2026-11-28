@@ -1,6 +1,9 @@
-import { followsMe, replyToComment, sendDM, sendPrivateReply, sendPrivateText, type Button } from "./ig";
-import { clearPending, DEFAULT_RULE, firstTime, getAccount, getPending, getRule, logEvent, setPending, type Account, type Rule } from "./store";
-import { firstDm, matchesKeyword, pickLine, type DmStatus } from "./util";
+import { followsMe, getMedia, replyToComment, sendDM, sendPrivateReply, sendPrivateText, type Button } from "./ig";
+import {
+  clearPending, DEFAULT_RULE, firstTime, getAccount, getNextReel, getPending, getRule, logEvent, setPending, setRule, takeNextReel,
+  type Account, type Rule,
+} from "./store";
+import { firstDm, isFreshReel, matchesKeyword, pickLine, type DmStatus } from "./util";
 
 // Button titles are cut at 20 characters; empty labels fall back to the defaults.
 const label = (rule: Rule, k: "accessLabel" | "profileLabel" | "followedLabel") => rule[k] || DEFAULT_RULE[k]!;
@@ -29,6 +32,25 @@ type WebhookBody = {
   entry?: { id: string; changes?: { field: string; value: CommentValue }[]; messaging?: MessagingEvent[] }[];
 };
 
+/** A comment on a reel with no automation may be the first one on the reel the waiting "Next reel" automation is for. */
+async function claimNextReel(mediaId: string) {
+  const next = await getNextReel();
+  if (!next?.rule.enabled) return null;
+  try {
+    if (!isFreshReel(await getMedia(mediaId), next.createdAt)) return null;
+  } catch (err) {
+    // A failed lookup leaves the automation waiting; the next comment tries again.
+    console.error("Next reel check failed:", err);
+    return null;
+  }
+  const taken = await takeNextReel();
+  // shortcut: if two first comments race, the loser may run before the winner's setRule and be skipped; that one comment misses its DM.
+  if (!taken) return getRule(mediaId);
+  await setRule(mediaId, taken.rule);
+  console.log(`Next reel automation attached to media ${mediaId}`);
+  return taken.rule;
+}
+
 /** Step 1: someone comments on a selected video -> one private-reply DM with a "Send me the access" button. */
 async function onComment(account: Account, v: CommentValue) {
   const commentId = v.id ?? v.comment_id; // Meta's examples use either key depending on login type
@@ -37,7 +59,7 @@ async function onComment(account: Account, v: CommentValue) {
   if (!commentId || !mediaId || !from) return console.log("Comment skipped: missing ids");
   if (from === account.igId) return console.log("Comment skipped: your own comment");
 
-  const rule = await getRule(mediaId);
+  const rule = (await getRule(mediaId)) ?? (await claimNextReel(mediaId));
   if (!rule) return console.log(`Comment skipped: no automation for media ${mediaId}`);
   if (!(await firstTime(`c:${commentId}`))) return console.log("Comment skipped: already handled");
 

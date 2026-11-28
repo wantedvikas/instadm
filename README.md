@@ -56,6 +56,7 @@ Built on the official **Meta Instagram Graph API** (webhooks plus private replie
 
 **Automations**
 - **One automation per reel.** Pick a reel from a grid of your videos, then set up the DM.
+- **Next reel automation.** Set up the DM before the reel exists, schedule the reel in the Instagram app as usual, and the first comment on the next reel you publish switches the automation on (that commenter gets the DM too).
 - **Trigger keywords.** `link, repo, code` matches whole words, case-insensitive. Leave it empty to reply to every comment.
 - **Two delivery modes:**
   - **Link in first DM:** the commenter gets your message and link in a single DM. This is the simplest and most reliable mode.

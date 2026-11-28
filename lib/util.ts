@@ -36,6 +36,11 @@ export function firstDm(
   return { text: [greeting, rule.linkMessage.trim()].filter(Boolean).join("\n\n").slice(0, 1000), withButton: false };
 }
 
+/** Whether a commented-on post can take the waiting "Next reel" automation: a video published after it was set up. */
+export function isFreshReel(media: { timestamp?: string; media_type?: string }, since: number) {
+  return media.media_type === "VIDEO" && Date.parse(media.timestamp ?? "") >= since;
+}
+
 /** What happened to one commenter on one automated video. Comment events carry `text`. */
 export type DmStatus = "paused" | "no_match" | "failed" | "button_sent" | "follow_asked" | "link_sent";
 export type DmEvent = { at: number; igsid: string; username?: string; text?: string; status: DmStatus };

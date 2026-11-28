@@ -3,9 +3,10 @@ import { loadDashboard } from "../../data";
 import { DeleteButton, PauseButton } from "../../Forms";
 import { Icon } from "../../icons";
 import { Thumb, reelTitle } from "../../ui";
+import { getNextReel } from "@/lib/store";
 
 export default async function AutomationsPage() {
-  const { automations } = await loadDashboard();
+  const [{ automations }, next] = await Promise.all([loadDashboard(), getNextReel()]);
   const active = automations.filter((a) => a.rule.enabled).length;
 
   return (
@@ -17,11 +18,40 @@ export default async function AutomationsPage() {
             {automations.length} total · {active} active. Each one DMs people who comment on one reel.
           </p>
         </div>
-        <Link href="/automations/new" className="button primary">
-          <Icon name="plus" size={16} />
-          New automation
-        </Link>
+        <div className="actions">
+          {!next && (
+            <Link href="/automations/next-reel" className="button ghost">
+              <Icon name="calendar" size={16} />
+              Next reel
+            </Link>
+          )}
+          <Link href="/automations/new" className="button primary">
+            <Icon name="plus" size={16} />
+            New automation
+          </Link>
+        </div>
       </header>
+
+      {next && (
+        <section className="panel next-reel">
+          <Icon name="calendar" size={20} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <strong>Next reel automation</strong>
+            <div className="item-sub">
+              {next.rule.enabled ? "Waiting: switches on with the first comment on your next reel." : "Paused: it won't attach to a reel until you switch it on."}{" "}
+              Trigger: {next.rule.keywords || "any comment"}.
+            </div>
+          </div>
+          <div className="actions">
+            <span className={`badge ${next.rule.enabled ? "info" : "muted"}`}>{next.rule.enabled ? "Waiting" : "Paused"}</span>
+            <Link href="/automations/next-reel" className="button ghost small">
+              <Icon name="edit" size={15} />
+              Edit
+            </Link>
+            <DeleteButton mediaId="next" />
+          </div>
+        </section>
+      )}
 
       <section className="panel">
         {automations.length === 0 ? (

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getInstagramAccount, subscribeWebhooks } from "@/lib/ig";
 import { clearSession, isLoggedIn, setSession } from "@/lib/session";
-import { deleteRule, getRule, setAccount, setRule } from "@/lib/store";
+import { deleteNextReel, deleteRule, getNextReel, getRule, setAccount, setNextReel, setRule } from "@/lib/store";
 
 // Instagram rejects DM text over 1000 characters.
 const text = (f: FormData, key: string, max = 1000) => String(f.get(key) ?? "").trim().slice(0, max);
@@ -40,8 +40,9 @@ export async function connect(): Promise<FormState> {
 export async function saveRule(_prev: FormState, f: FormData): Promise<FormState> {
   if (!(await isLoggedIn())) return { error: "Session expired, log in again" };
 
+  // "next" = the Next reel automation, which has no reel yet.
   const mediaId = text(f, "mediaId", 64);
-  if (!/^\d+$/.test(mediaId)) return { error: "Invalid video" };
+  if (mediaId !== "next" && !/^\d+$/.test(mediaId)) return { error: "Invalid video" };
 
   const rule = {
     enabled: f.get("enabled") === "on",
@@ -58,7 +59,12 @@ export async function saveRule(_prev: FormState, f: FormData): Promise<FormState
   if (rule.enabled && (!rule.replyText || !rule.linkMessage)) return { error: "Fill in the reply and the link message" };
   if (rule.enabled && rule.followGate && !rule.followText) return { error: "Fill in the follow-first message" };
 
-  await setRule(mediaId, rule);
+  if (mediaId === "next") {
+    // Keep the original time so editing doesn't skip a reel that went live in between.
+    await setNextReel({ rule, createdAt: (await getNextReel())?.createdAt ?? Date.now() });
+  } else {
+    await setRule(mediaId, rule);
+  }
   // React resets <form action> fields after submit; re-rendering with the saved rule makes the reset show the new values.
   revalidatePath("/", "layout");
   return { ok: true, at: Date.now() };
@@ -74,8 +80,10 @@ export async function toggleAutomation(mediaId: string) {
 }
 
 export async function removeAutomation(mediaId: string) {
-  if (!(await isLoggedIn()) || !/^\d+$/.test(mediaId)) return;
-  await deleteRule(mediaId);
+  if (!(await isLoggedIn())) return;
+  if (mediaId === "next") await deleteNextReel();
+  else if (/^\d+$/.test(mediaId)) await deleteRule(mediaId);
+  else return;
   revalidatePath("/", "layout");
   redirect("/automations");
 }

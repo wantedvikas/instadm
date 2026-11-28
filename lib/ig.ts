@@ -36,6 +36,9 @@ export type Media = {
   caption?: string;
 };
 
+export const getMedia = (mediaId: string) =>
+  call<{ timestamp?: string; media_type?: string }>(`/${mediaId}?fields=timestamp,media_type`);
+
 /** All videos/reels, newest first. */
 export async function listVideos(igId: string) {
   const out: Media[] = [];
