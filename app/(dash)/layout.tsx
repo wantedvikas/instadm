@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { logout } from "../actions";
-import { ConnectButton } from "../Forms";
+import { ConnectButton, SubmitButton } from "../Forms";
 import { Icon } from "../icons";
 import { Nav } from "../Nav";
 import { isLoggedIn } from "@/lib/session";
@@ -43,10 +43,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
         </div>
         <div className="side-links">
           <form action={logout}>
-            <button className="nav">
+            <SubmitButton className="nav" pendingText="Logging out…">
               <Icon name="logout" />
               Log out
-            </button>
+            </SubmitButton>
           </form>
         </div>
       </aside>
