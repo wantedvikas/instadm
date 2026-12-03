@@ -49,6 +49,8 @@ export async function listVideos(igId: string) {
       `/${igId}/media?fields=id,media_type,thumbnail_url,media_url,permalink,timestamp,comments_count,caption&limit=50${
         after ? `&after=${after}` : ""
       }`,
+      // Cached for 60 s so clicking around the dashboard doesn't wait on Instagram each time; saves clear it via revalidatePath.
+      { next: { revalidate: 60 } },
     );
     out.push(...r.data.filter((m) => m.media_type === "VIDEO"));
     after = r.paging?.cursors?.after ?? "";

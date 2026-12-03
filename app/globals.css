@@ -203,3 +203,9 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
   .item { grid-template-columns: auto 1fr auto; }
   .item .hide-sm { display: none; }
 }
+
+/* Loading skeleton (app/(dash)/loading.tsx) */
+.loading { display: flex; flex-direction: column; gap: 14px; }
+.skeleton { background: var(--soft); border-radius: var(--radius); animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }

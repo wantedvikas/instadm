@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { useFormStatus } from "react-dom";
 import { connect, login, removeAutomation, toggleAutomation, type FormState } from "./actions";
 import { Icon } from "./icons";
 
@@ -40,10 +41,10 @@ export function DeleteButton({ mediaId }: { mediaId: string }) {
         if (!confirm("Delete this automation and its analytics? People who comment will no longer get DMs.")) e.preventDefault();
       }}
     >
-      <button className="button danger small" aria-label="Delete automation">
+      <SubmitButton className="button danger small" aria-label="Delete automation" pendingText="Deleting…">
         <Icon name="trash" size={15} />
         Delete
-      </button>
+      </SubmitButton>
     </form>
   );
 }
@@ -51,10 +52,20 @@ export function DeleteButton({ mediaId }: { mediaId: string }) {
 export function PauseButton({ mediaId, enabled }: { mediaId: string; enabled: boolean }) {
   return (
     <form action={toggleAutomation.bind(null, mediaId)}>
-      <button className="button ghost small">
+      <SubmitButton className="button ghost small" pendingText={enabled ? "Pausing…" : "Resuming…"}>
         <Icon name={enabled ? "pause" : "play"} size={15} />
         {enabled ? "Pause" : "Resume"}
-      </button>
+      </SubmitButton>
     </form>
+  );
+}
+
+/** Submit button that disables itself and shows pendingText while its form's action runs, so a slow save can't be clicked twice. */
+export function SubmitButton({ pendingText, children, ...props }: React.ComponentProps<"button"> & { pendingText: string }) {
+  const { pending } = useFormStatus();
+  return (
+    <button {...props} disabled={pending} aria-busy={pending}>
+      {pending ? pendingText : children}
+    </button>
   );
 }
