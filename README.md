@@ -61,6 +61,7 @@ Built on the official **Meta Instagram Graph API** (webhooks plus private replie
 - **Two delivery modes:**
   - **Link in first DM:** the commenter gets your message and link in a single DM. This is the simplest and most reliable mode.
   - **Followers only:** the commenter gets a DM with a **Send me the access** button inside the message. Tapping it checks whether they follow you. Followers get the link. Everyone else gets a "follow me first" message with **Open profile** and **I followed ✅** buttons that checks again.
+- **Links as tap-to-open buttons.** URLs in your link message are sent as buttons inside the DM (up to 3) and removed from the text. Some Android phones show a link as a preview card that can't be tapped; a button always works, on Android and iPhone. Name the buttons per automation (comma-separated, one per link, 20 characters each), or leave it empty for "Open link". A message without URLs is sent as plain text, and if Instagram rejects the buttons the original text with the links is sent instead.
 - **Public reply under the comment** ("Sent you a DM 📩"), so people know to look in their inbox or Message requests. Write several and one is picked at random, so replies don't all look identical.
 - **Pause / Resume / Delete** from the list, without editing anything.
 - **Live DM preview**, a phone-style mock-up of exactly what commenters will receive, updated as you type.
@@ -298,9 +299,10 @@ lib/
   bot.ts                      The automation logic (comment → DM → follow check → link)
   ig.ts                       Meta Graph API calls
   store.ts                    Redis: account, automations, events, de-duplication
+  links.ts                    Turns URLs in a message into link buttons (unit-tested)
   util.ts                     Pure helpers: keywords, signatures, analytics (unit-tested)
   session.ts                  Signed session cookie
-tests/util.test.ts            Unit tests (node --test)
+tests/                      Unit tests (node --test)
 ```
 
 **What's stored in Redis:**
