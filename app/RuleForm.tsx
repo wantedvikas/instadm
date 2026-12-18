@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { saveRule, type FormState } from "./actions";
 import type { Rule } from "@/lib/store";
+import { linkButtons } from "@/lib/links";
 
 export function RuleForm({ mediaId, rule, username }: { mediaId: string; rule: Rule; username: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveRule, {});
@@ -34,6 +35,12 @@ export function RuleForm({ mediaId, rule, username }: { mediaId: string; rule: R
         <label>
           Link message <span className="hint">What you promised in the reel.</span>
           <textarea name="linkMessage" rows={3} defaultValue={rule.linkMessage} onChange={set("linkMessage")} placeholder="Here you go: https://github.com/..." />
+        </label>
+
+        <label>
+          Link button labels{" "}
+          <span className="hint">Links are sent as tap-to-open buttons (up to 3). Comma-separated, one per link, 20 characters each. Empty uses “Open link”.</span>
+          <input name="linkLabels" maxLength={100} defaultValue={rule.linkLabels ?? ""} onChange={set("linkLabels")} placeholder="Open video maker, Get the prompts" />
         </label>
 
         <label className="toggle">
@@ -119,11 +126,24 @@ function Preview({ rule, username }: { rule: Rule; username: string }) {
             <span className="msg-btn">{rule.followedLabel}</span>
           </div>
           <div className="phone-note">after they follow and tap</div>
-          <div className="msg them">{link}</div>
+          <LinkMsg text={link} labels={rule.linkLabels} />
         </>
       ) : (
-        <div className="msg them">{[greeting, link].filter(Boolean).join("\n\n")}</div>
+        <LinkMsg text={[greeting, link].filter(Boolean).join("\n\n")} labels={rule.linkLabels} />
       )}
     </aside>
+  );
+}
+
+function LinkMsg({ text, labels }: { text: string; labels?: string }) {
+  const msg = linkButtons(text, labels);
+  if (!msg.buttons.length) return <div className="msg them">{text}</div>;
+  return (
+    <div className="msg them">
+      {msg.text}
+      {msg.buttons.map((b) => (
+        <span key={b.url} className="msg-btn">{b.title}</span>
+      ))}
+    </div>
   );
 }

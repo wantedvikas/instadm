@@ -51,6 +51,7 @@ export async function saveRule(_prev: FormState, f: FormData): Promise<FormState
     linkMessage: text(f, "linkMessage"),
     followGate: f.get("followGate") === "on",
     followText: text(f, "followText"),
+    linkLabels: text(f, "linkLabels", 100),
     accessLabel: text(f, "accessLabel", 20),
     profileLabel: text(f, "profileLabel", 20),
     followedLabel: text(f, "followedLabel", 20),

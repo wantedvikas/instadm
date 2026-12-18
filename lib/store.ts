@@ -19,6 +19,7 @@ export type Rule = {
   followGate: boolean;
   followText: string; // sent when follow gate is on and they don't follow yet
   // Button labels (max 20 chars); missing on older rules, so read them through DEFAULT_RULE.
+  linkLabels?: string; // comma-separated, one per URL in the link message
   accessLabel?: string;
   profileLabel?: string;
   followedLabel?: string;
@@ -35,6 +36,7 @@ export const DEFAULT_RULE: Rule = {
   linkMessage: "",
   followGate: false,
   followText: "Almost there! Please follow me first, then tap “I followed ✅” and I'll send the link 🙏",
+  linkLabels: "",
   accessLabel: "Send me the access",
   profileLabel: "Open profile",
   followedLabel: "I followed ✅",

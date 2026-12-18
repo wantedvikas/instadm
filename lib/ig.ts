@@ -84,13 +84,13 @@ export const replyToComment = (commentId: string, message: string) =>
 export const sendPrivateText = (igId: string, commentId: string, text: string) =>
   sendMessage(igId, { comment_id: commentId }, text);
 
-/** The one allowed DM in reply to a comment. Meta documents text only, so try with a button and fall back to plain text. */
-export async function sendPrivateReply(igId: string, commentId: string, text: string, button: Button) {
+/** The one allowed DM in reply to a comment. Meta documents text only, so try with buttons and fall back to plain text. */
+export async function sendPrivateReply(igId: string, commentId: string, text: string, buttons: Button[], fallback = text) {
   try {
-    await sendMessage(igId, { comment_id: commentId }, text, [button]);
+    await sendMessage(igId, { comment_id: commentId }, text, buttons);
   } catch (e) {
     console.warn("Private reply with button failed, retrying as text:", e);
-    await sendMessage(igId, { comment_id: commentId }, text);
+    await sendMessage(igId, { comment_id: commentId }, fallback);
   }
 }
 

@@ -3,6 +3,7 @@ import {
   clearPending, DEFAULT_RULE, firstTime, getAccount, getNextReel, getPending, getRule, logEvent, setPending, setRule, takeNextReel,
   type Account, type Rule,
 } from "./store";
+import { linkButtons } from "./links";
 import { firstDm, isFreshReel, matchesKeyword, pickLine, type DmStatus } from "./util";
 
 // Button titles are cut at 20 characters; empty labels fall back to the defaults.
@@ -72,12 +73,14 @@ async function onComment(account: Account, v: CommentValue) {
   const dm = firstDm(rule, v.from?.username ?? "there");
   try {
     if (!dm.withButton) {
-      await sendPrivateText(account.igId, commentId, dm.text);
+      const link = linkButtons(dm.text, rule.linkLabels);
+      if (link.buttons.length) await sendPrivateReply(account.igId, commentId, link.text, link.buttons, dm.text);
+      else await sendPrivateText(account.igId, commentId, dm.text);
       await log("link_sent");
       console.log(`Link sent directly for comment ${commentId}`);
     } else {
       await setPending(from, mediaId);
-      await sendPrivateReply(account.igId, commentId, dm.text, linkButton(mediaId, rule));
+      await sendPrivateReply(account.igId, commentId, dm.text, [linkButton(mediaId, rule)]);
       await log("button_sent");
       console.log(`Private reply with button sent for comment ${commentId}`);
     }
@@ -127,7 +130,14 @@ async function onMessage(account: Account, e: MessagingEvent) {
     }
   }
 
-  await sendDM(account.igId, sender, rule.linkMessage);
+  const link = linkButtons(rule.linkMessage, rule.linkLabels);
+  try {
+    await sendDM(account.igId, sender, link.text, link.buttons);
+  } catch (err) {
+    if (!link.buttons.length) throw err;
+    console.warn("Link buttons failed, retrying as text:", err);
+    await sendDM(account.igId, sender, rule.linkMessage);
+  }
   await clearPending(sender);
   await logEvent(mediaId, { at: Date.now(), igsid: sender, status: "link_sent" });
   console.log("Sent link message");
