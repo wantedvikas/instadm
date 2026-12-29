@@ -6,7 +6,7 @@ Built on the official **Meta Instagram Graph API** (webhooks plus private replie
 
 **Keywords:** Instagram auto DM · comment to DM · Instagram DM automation · auto reply Instagram comments · Instagram bot · ManyChat alternative · LinkDM alternative · Instagram Graph API · Meta webhooks · send link in DM · follow-to-unlock · creator tools
 
-![InstaAutoDM dashboard: stats, comments vs DMs chart, top automations and live activity feed](docs/screenshots/home.jpg)
+![InstaAutoDM dashboard with sample data: comments, DMs, links delivered, conversion, what people write and comments by automation](docs/screenshots/home.jpg)
 
 <table>
   <tr>
