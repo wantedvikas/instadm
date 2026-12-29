@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { Inter } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 
-const font = Plus_Jakarta_Sans({ subsets: ["latin"], display: "swap" });
+const font = Inter({ subsets: ["latin"], display: "swap" });
 
 export const metadata: Metadata = {
   title: "InstaAutoDM",

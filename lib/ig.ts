@@ -33,24 +33,31 @@ export type Media = {
   permalink: string;
   timestamp: string;
   comments_count?: number;
+  like_count?: number;
   caption?: string;
 };
 
 export const getMedia = (mediaId: string) =>
   call<{ timestamp?: string; media_type?: string }>(`/${mediaId}?fields=timestamp,media_type`);
 
-/** All videos/reels, newest first. */
-export async function listVideos(igId: string) {
+export const getProfile = (igId: string) =>
+  call<{ followers_count?: number; media_count?: number }>(`/${igId}?fields=followers_count,media_count`, { next: { revalidate: 300 } });
+
+/**
+ * All videos/reels, newest first. The cached list is served stale once after it expires, so a reel posted a minute ago
+ * only showed up on the second or third load; `fresh` asks Instagram for the newest page every time.
+ */
+export async function listVideos(igId: string, fresh = false) {
   const out: Media[] = [];
   let after = "";
   // shortcut: stops at 500 posts; add a "load more" if the account grows past that.
   for (let page = 0; page < 10; page++) {
     const r = await call<{ data: Media[]; paging?: { cursors?: { after?: string }; next?: string } }>(
-      `/${igId}/media?fields=id,media_type,thumbnail_url,media_url,permalink,timestamp,comments_count,caption&limit=50${
+      `/${igId}/media?fields=id,media_type,thumbnail_url,media_url,permalink,timestamp,comments_count,like_count,caption&limit=50${
         after ? `&after=${after}` : ""
       }`,
       // Cached for 60 s so clicking around the dashboard doesn't wait on Instagram each time; saves clear it via revalidatePath.
-      { next: { revalidate: 60 } },
+      fresh && page === 0 ? { cache: "no-store" } : { next: { revalidate: 60, tags: ["reels"] } },
     );
     out.push(...r.data.filter((m) => m.media_type === "VIDEO"));
     after = r.paging?.cursors?.after ?? "";
@@ -93,6 +100,9 @@ export async function sendPrivateReply(igId: string, commentId: string, text: st
     await sendMessage(igId, { comment_id: commentId }, fallback);
   }
 }
+
+/** Needs the user to have messaged us first. */
+export const getUsername = async (igsid: string) => (await call<{ username?: string }>(`/${igsid}?fields=username`)).username;
 
 /** Needs the user to have messaged us first (tapping our button counts). */
 export const followsMe = async (igsid: string) =>

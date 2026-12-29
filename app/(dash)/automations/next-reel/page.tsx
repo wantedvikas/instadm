@@ -27,8 +27,8 @@ export default async function NextReelPage() {
         )}
       </header>
 
-      <section>
-        <div className="panel-head">
+      <section className="stack-section">
+        <div className="section-head">
           <h2>{next ? "Settings" : "Set up the DM"}</h2>
         </div>
         <RuleForm mediaId="next" rule={next ? { ...DEFAULT_RULE, ...next.rule } : DEFAULT_RULE} username={account!.username} />

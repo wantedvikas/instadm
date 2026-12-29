@@ -23,16 +23,46 @@ export function matchesKeyword(text: string, keywords: string) {
   return list.some((k) => (k.includes(" ") ? text.toLowerCase().includes(k) : words.includes(k)));
 }
 
+/** Automation ids: an Instagram media id for a reel, or "dm-<time>" for one triggered by DMs / story replies. */
+export const isRuleId = (id: string) => /^(\d+|dm-\d+)$/.test(id);
+
+export const hasKeywords = (keywords: string) => keywords.split(",").some((k) => k.trim());
+
+export type DmSource = "dm" | "story" | "both";
+
+/**
+ * The DM automation an incoming message triggers. A keyword match beats a catch-all, and only story replies
+ * can use a catch-all: answering every single DM would talk over real conversations.
+ */
+export function pickDmRule<R extends { enabled: boolean; keywords: string; source?: DmSource }>(
+  rules: Record<string, R>,
+  text: string,
+  isStoryReply: boolean,
+) {
+  const hits = Object.entries(rules).filter(
+    ([, r]) =>
+      r.enabled &&
+      (r.source === "both" || r.source === (isStoryReply ? "story" : "dm")) &&
+      (hasKeywords(r.keywords) ? matchesKeyword(text, r.keywords) : r.source === "story"),
+  );
+  const [id, rule] = hits.find(([, r]) => hasKeywords(r.keywords)) ?? hits[0] ?? [];
+  return id && rule ? { id, rule } : null;
+}
+
+/** First email address in a message, lower-cased. */
+export const findEmail = (text: string) =>
+  text.match(/[^\s@<>,;:"'()]{1,64}@[a-z0-9.-]{1,180}\.[a-z]{2,24}/i)?.[0].toLowerCase() ?? null;
+
 /**
  * The one DM Instagram lets us send in reply to a comment.
- * Without the follow gate it carries the link itself, so no reply/webhook round-trip is needed.
+ * Without the follow gate or email question it carries the link itself, so no reply/webhook round-trip is needed.
  */
 export function firstDm(
-  rule: { replyText: string; linkMessage: string; followGate: boolean },
+  rule: { replyText: string; linkMessage: string; followGate: boolean; askEmail?: boolean },
   username: string,
 ) {
   const greeting = rule.replyText.replaceAll("{username}", username).trim();
-  if (rule.followGate) return { text: greeting, withButton: true };
+  if (rule.followGate || rule.askEmail) return { text: greeting, withButton: true };
   return { text: [greeting, rule.linkMessage.trim()].filter(Boolean).join("\n\n").slice(0, 1000), withButton: false };
 }
 
@@ -42,13 +72,13 @@ export function isFreshReel(media: { timestamp?: string; media_type?: string }, 
 }
 
 /** What happened to one commenter on one automated video. Comment events carry `text`. */
-export type DmStatus = "paused" | "no_match" | "failed" | "button_sent" | "follow_asked" | "link_sent";
-export type DmEvent = { at: number; igsid: string; username?: string; text?: string; status: DmStatus };
-export type Person = { igsid: string; username?: string; text?: string; at: number; status: DmStatus };
+export type DmStatus = "paused" | "no_match" | "failed" | "button_sent" | "follow_asked" | "email_asked" | "link_sent";
+export type DmEvent = { at: number; igsid: string; username?: string; text?: string; email?: string; status: DmStatus };
+export type Person = { igsid: string; username?: string; text?: string; email?: string; at: number; status: DmStatus };
 
 // Later in this list = further along; a person's row shows the furthest status they reached.
-const RANK: DmStatus[] = ["paused", "no_match", "failed", "button_sent", "follow_asked", "link_sent"];
-const DM_SENT: DmStatus[] = ["button_sent", "follow_asked", "link_sent"];
+const RANK: DmStatus[] = ["paused", "no_match", "failed", "button_sent", "follow_asked", "email_asked", "link_sent"];
+const DM_SENT: DmStatus[] = ["button_sent", "follow_asked", "email_asked", "link_sent"];
 
 /** Per-video analytics: one row per commenter plus totals. */
 export function summarize(events: DmEvent[]) {
@@ -57,6 +87,7 @@ export function summarize(events: DmEvent[]) {
     const p = people.get(e.igsid) ?? { igsid: e.igsid, at: e.at, status: e.status };
     if (e.username) p.username = e.username;
     if (e.text !== undefined) p.text = e.text;
+    if (e.email) p.email = e.email;
     if (RANK.indexOf(e.status) >= RANK.indexOf(p.status)) p.status = e.status;
     p.at = e.at;
     people.set(e.igsid, p);
@@ -68,24 +99,6 @@ export function summarize(events: DmEvent[]) {
     dmsSent: events.filter((e) => DM_SENT.includes(e.status)).length,
     linksDelivered: rows.filter((r) => r.status === "link_sent").length,
   };
-}
-
-const DAY = 86_400_000;
-
-/**
- * Comments and DMs per day for the last `days` days, oldest first.
- * shortcut: days are cut at server midnight (UTC on Vercel); pass a timezone through if the chart looks a day off.
- */
-export function daily(events: DmEvent[], days: number, now = Date.now()) {
-  const start = Math.floor(now / DAY) * DAY - (days - 1) * DAY;
-  const out = Array.from({ length: days }, (_, i) => ({ day: start + i * DAY, comments: 0, dms: 0 }));
-  for (const e of events) {
-    const slot = out[Math.floor((e.at - start) / DAY)];
-    if (!slot) continue;
-    if (e.text !== undefined) slot.comments++;
-    if (DM_SENT.includes(e.status)) slot.dms++;
-  }
-  return out;
 }
 
 /** Percent change from `before` to `after`; null when there is nothing to compare against. */

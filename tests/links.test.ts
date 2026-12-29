@@ -12,6 +12,12 @@ test("links become buttons and leave the text", () => {
   ]);
 });
 
+test("one label per line may contain a comma, and a gap keeps its place", () => {
+  const titles = (l: string) => linkButtons("https://a.com https://b.com", l).buttons.map((b) => b.title);
+  assert.deepEqual(titles("Hi, open me\n\n"), ["Hi, open me", "Open link 2"]);
+  assert.deepEqual(titles("\nSecond\n"), ["Open link", "Second"]);
+});
+
 test("default labels, 3-button cap, no links", () => {
   const r = linkButtons("a https://a.com b https://b.com c https://c.com d https://d.com");
   assert.deepEqual(r.buttons.map((b) => b.title), ["Open link", "Open link 2", "Open link 3"]);

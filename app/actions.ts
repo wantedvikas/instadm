@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { getInstagramAccount, subscribeWebhooks } from "@/lib/ig";
 import { clearSession, isLoggedIn, setSession } from "@/lib/session";
 import { deleteNextReel, deleteRule, getNextReel, getRule, setAccount, setNextReel, setRule } from "@/lib/store";
+import { hasKeywords, isRuleId, type DmSource } from "@/lib/util";
 
 // Instagram rejects DM text over 1000 characters.
 const text = (f: FormData, key: string, max = 1000) => String(f.get(key) ?? "").trim().slice(0, max);
@@ -40,9 +41,12 @@ export async function connect(): Promise<FormState> {
 export async function saveRule(_prev: FormState, f: FormData): Promise<FormState> {
   if (!(await isLoggedIn())) return { error: "Session expired, log in again" };
 
-  // "next" = the Next reel automation, which has no reel yet.
+  // "next" = the Next reel automation, which has no reel yet. "dm-new" = a DM automation being created.
   const mediaId = text(f, "mediaId", 64);
-  if (mediaId !== "next" && !/^\d+$/.test(mediaId)) return { error: "Invalid video" };
+  if (mediaId !== "next" && mediaId !== "dm-new" && !isRuleId(mediaId)) return { error: "Invalid automation" };
+  const isDm = mediaId.startsWith("dm-");
+  const source = (["dm", "story", "both"] as DmSource[]).find((s) => s === f.get("source"));
+  if (isDm && !source) return { error: "Choose where the message comes from" };
 
   const rule = {
     enabled: f.get("enabled") === "on",
@@ -51,16 +55,28 @@ export async function saveRule(_prev: FormState, f: FormData): Promise<FormState
     linkMessage: text(f, "linkMessage"),
     followGate: f.get("followGate") === "on",
     followText: text(f, "followText"),
-    linkLabels: text(f, "linkLabels", 100),
+    ...(isDm && { source }),
+    askEmail: f.get("askEmail") === "on",
+    emailText: text(f, "emailText"),
+    // Always three lines, so an empty first label keeps its place.
+    linkLabels: [0, 1, 2].map((i) => String(f.getAll("linkLabel")[i] ?? "").replace(/\s+/g, " ").trim().slice(0, 20)).join("\n"),
     accessLabel: text(f, "accessLabel", 20),
     profileLabel: text(f, "profileLabel", 20),
     followedLabel: text(f, "followedLabel", 20),
-    publicReply: text(f, "publicReply", 2000),
+    publicReply: f.getAll("publicReply").map((l) => String(l).replace(/\s+/g, " ").trim().slice(0, 1000)).filter(Boolean).slice(0, 20).join("\n"),
   };
+  if (isDm && source !== "story" && !hasKeywords(rule.keywords)) return { error: "Add at least one keyword, so normal chats aren't answered automatically" };
   if (rule.enabled && (!rule.replyText || !rule.linkMessage)) return { error: "Fill in the reply and the link message" };
   if (rule.enabled && rule.followGate && !rule.followText) return { error: "Fill in the follow-first message" };
 
-  if (mediaId === "next") {
+  if (rule.enabled && rule.askEmail && !rule.emailText) return { error: "Fill in the email question" };
+
+  if (mediaId === "dm-new") {
+    const id = `dm-${Date.now()}`;
+    await setRule(id, rule);
+    revalidatePath("/", "layout");
+    redirect(`/automations/${id}`);
+  } else if (mediaId === "next") {
     // Keep the original time so editing doesn't skip a reel that went live in between.
     await setNextReel({ rule, createdAt: (await getNextReel())?.createdAt ?? Date.now() });
   } else {
@@ -72,7 +88,7 @@ export async function saveRule(_prev: FormState, f: FormData): Promise<FormState
 }
 
 export async function toggleAutomation(mediaId: string) {
-  if (!(await isLoggedIn()) || !/^\d+$/.test(mediaId)) return;
+  if (!(await isLoggedIn()) || !isRuleId(mediaId)) return;
   const rule = await getRule(mediaId);
   // An automation without a link can't be switched on; the editor explains what's missing.
   if (!rule || (!rule.enabled && !rule.linkMessage)) return;
@@ -83,7 +99,7 @@ export async function toggleAutomation(mediaId: string) {
 export async function removeAutomation(mediaId: string) {
   if (!(await isLoggedIn())) return;
   if (mediaId === "next") await deleteNextReel();
-  else if (/^\d+$/.test(mediaId)) await deleteRule(mediaId);
+  else if (isRuleId(mediaId)) await deleteRule(mediaId);
   else return;
   revalidatePath("/", "layout");
   redirect("/automations");

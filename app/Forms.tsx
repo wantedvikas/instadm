@@ -38,7 +38,7 @@ export function DeleteButton({ mediaId }: { mediaId: string }) {
     <form
       action={removeAutomation.bind(null, mediaId)}
       onSubmit={(e) => {
-        if (!confirm("Delete this automation and its analytics? People who comment will no longer get DMs.")) e.preventDefault();
+        if (!confirm("Delete this automation and its analytics? It will stop answering people.")) e.preventDefault();
       }}
     >
       <SubmitButton className="button danger small" aria-label="Delete automation" pendingText="Deleting…">

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { change, daily, firstDm, isFreshReel, matchesKeyword, pickLine, summarize, readSigned, signValue, verifySignature } from "../lib/util.ts";
+import { change, findEmail, firstDm, isFreshReel, isRuleId, matchesKeyword, pickDmRule, pickLine, summarize, readSigned, signValue, verifySignature } from "../lib/util.ts";
 
 test("keywords", () => {
   assert.ok(matchesKeyword("anything", ""));
@@ -50,19 +50,7 @@ test("summarize", () => {
   assert.deepEqual(s.rows.map((r) => [r.username, r.status, r.text]), [["amy", "link_sent", "thanks"], ["bob", "no_match", "nice"]]);
 });
 
-test("daily + change", () => {
-  const DAY = 86_400_000;
-  const now = 10 * DAY + 5;
-  const d = daily(
-    [
-      { at: 10 * DAY + 1, igsid: "a", text: "x", status: "link_sent" },
-      { at: 9 * DAY, igsid: "b", status: "follow_asked" },
-      { at: 1 * DAY, igsid: "c", text: "old", status: "no_match" },
-    ],
-    3,
-    now,
-  );
-  assert.deepEqual(d.map((x) => [x.comments, x.dms]), [[0, 0], [0, 1], [1, 1]]);
+test("change", () => {
   assert.equal(change(15, 10), 50);
   assert.equal(change(5, 0), null);
 });
@@ -79,4 +67,39 @@ test("next reel only attaches to videos published after it was set up", () => {
   assert.ok(!isFreshReel({ media_type: "VIDEO", timestamp: "2026-11-27T09:00:00+0000" }, since)); // old reel
   assert.ok(!isFreshReel({ media_type: "IMAGE", timestamp: "2026-11-28T11:00:00+0000" }, since)); // photo post
   assert.ok(!isFreshReel({ media_type: "VIDEO" }, since)); // no timestamp
+});
+
+test("DM automations: source, keyword beats catch-all, never answers every DM", () => {
+  const rules = {
+    "123": { enabled: true, keywords: "" }, // reel automation, never triggered by a DM
+    "dm-1": { enabled: true, keywords: "", source: "story" as const },
+    "dm-2": { enabled: true, keywords: "price", source: "both" as const },
+    "dm-3": { enabled: true, keywords: "course", source: "dm" as const },
+    "dm-4": { enabled: false, keywords: "off", source: "dm" as const },
+    "dm-5": { enabled: true, keywords: " , ", source: "both" as const }, // no real keyword
+  };
+  assert.equal(pickDmRule(rules, "Price please", false)?.id, "dm-2");
+  assert.equal(pickDmRule(rules, "price?", true)?.id, "dm-2");
+  assert.equal(pickDmRule(rules, "love this", true)?.id, "dm-1");
+  assert.equal(pickDmRule(rules, "course", true)?.id, "dm-1"); // "dm" only: a story reply falls to the catch-all
+  assert.equal(pickDmRule(rules, "hello", false), null);
+  assert.equal(pickDmRule(rules, "off", false), null);
+});
+
+test("emails and automation ids", () => {
+  assert.equal(findEmail("sure, it's Sam.K+ig@Mail.co.in."), "sam.k+ig@mail.co.in");
+  assert.equal(findEmail("@sam check this"), null);
+  assert.equal(findEmail("sam@gmail"), null);
+  assert.ok(isRuleId("17841") && isRuleId("dm-1798") && !isRuleId("dm-new") && !isRuleId("../x"));
+});
+
+test("asking for an email holds the link back and keeps the address in the summary", () => {
+  const rule = { replyText: "Hi", linkMessage: "https://x.dev", followGate: false, askEmail: true };
+  assert.deepEqual(firstDm(rule, "sam"), { text: "Hi", withButton: true });
+  const s = summarize([
+    { at: 1, igsid: "a", text: "link", status: "button_sent" },
+    { at: 2, igsid: "a", status: "email_asked" },
+    { at: 3, igsid: "a", status: "link_sent", email: "a@b.co" },
+  ]);
+  assert.deepEqual([s.rows[0].status, s.rows[0].email, s.dmsSent], ["link_sent", "a@b.co", 3]);
 });

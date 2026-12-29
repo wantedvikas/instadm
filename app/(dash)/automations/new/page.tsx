@@ -1,45 +1,49 @@
 import Link from "next/link";
 import { loadDashboard } from "../../../data";
 import { Icon } from "../../../icons";
-import { Thumb } from "../../../ui";
+import { Live } from "../../../Live";
+import { Empty, Thumb, ago, num, reelTitle } from "../../../ui";
 
 export default async function NewAutomationPage() {
-  const { videos, videosError, automations } = await loadDashboard();
+  const { videos, videosError, automations, rev, offset, now } = await loadDashboard({ fresh: true });
   const automated = new Set(automations.map((a) => a.mediaId));
 
   return (
     <>
       <header className="page-head">
         <div>
-          <div className="crumbs">
-            <Link href="/automations">Automations</Link> / New
-          </div>
-          <h1>Pick a reel</h1>
-          <p className="muted">Step 1 of 2: choose the reel whose commenters should get your link.</p>
+          <div className="crumbs"><Link href="/automations">Automations</Link> / New</div>
+          <h1>Pick a reel <Live rev={rev} reels /></h1>
+          <p className="muted">Newest first. A reel you just posted appears here on its own, no refresh needed.</p>
         </div>
       </header>
 
-      <Link href="/automations/next-reel" className="panel next-reel">
-        <Icon name="calendar" size={20} />
-        <div>
-          <strong>Reel not posted yet?</strong>
-          <div className="item-sub">Set up a Next reel automation. It switches on with the first comment on the next reel you publish.</div>
-        </div>
-      </Link>
+      <div className="options">
+        <Link href="/automations/next-reel" className="panel callout">
+          <Icon name="calendar" size={20} />
+          <div><b>Reel not posted yet?</b><p className="muted">Set it up now. It switches on with the first comment on your next reel.</p></div>
+        </Link>
+        <Link href="/automations/dm-new" className="panel callout">
+          <Icon name="chat" size={20} />
+          <div><b>Not about a reel?</b><p className="muted">Answer keywords in your DMs, or replies to your stories.</p></div>
+        </Link>
+      </div>
 
-      {videosError && <p className="err">Could not load your videos. Check IG_ACCESS_TOKEN, then click Reconnect.</p>}
-      {!videosError && videos.length === 0 && <p className="muted">No videos found on this account.</p>}
+      {videosError && <p className="notice bad">Could not load your reels. Check IG_ACCESS_TOKEN, then click Reconnect.</p>}
+      {!videosError && videos.length === 0 && <Empty>No reels on this account yet.</Empty>}
 
       <div className="picker">
-        {videos.map((v) => (
-          <Link key={v.id} href={`/automations/${v.id}`} className="pick">
-            <Thumb media={v} size={160} />
-            <span className="pick-meta">
-              {new Date(v.timestamp).toLocaleDateString()} · {v.comments_count ?? 0} comments
-            </span>
-            {automated.has(v.id) && <span className="badge good pick-badge">Automated · Edit</span>}
-          </Link>
-        ))}
+        {videos.map((v) => {
+          const posted = Date.parse(v.timestamp);
+          return (
+            <Link key={v.id} href={`/automations/${v.id}`} className="pick">
+              <Thumb media={v} size={160} />
+              {automated.has(v.id) ? <span className="badge good pick-badge">Automated</span> : posted > now - 86_400_000 && <span className="badge info pick-badge">New</span>}
+              <b>{reelTitle(v) ?? "Untitled reel"}</b>
+              <small>{ago(posted, offset)}, {num(v.comments_count ?? 0)} comments{v.like_count !== undefined && `, ${num(v.like_count)} likes`}</small>
+            </Link>
+          );
+        })}
       </div>
     </>
   );

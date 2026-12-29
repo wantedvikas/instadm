@@ -57,18 +57,23 @@ Built on the official **Meta Instagram Graph API** (webhooks plus private replie
 **Automations**
 - **One automation per reel.** Pick a reel from a grid of your videos, then set up the DM.
 - **Next reel automation.** Set up the DM before the reel exists, schedule the reel in the Instagram app as usual, and the first comment on the next reel you publish switches the automation on (that commenter gets the DM too).
+- **DM and story reply automations.** Answer a keyword sent in a direct message, or replies to your stories, with the same link flow. DMs always need a keyword, so normal chats are left alone. A story automation without keywords answers each person at most once a day.
+- **Email capture.** Optionally ask for an email before sending the link, on any automation. Addresses appear in the people table and the CSV export. Say in the question what you will use them for.
 - **Trigger keywords.** `link, repo, code` matches whole words, case-insensitive. Leave it empty to reply to every comment.
 - **Two delivery modes:**
   - **Link in first DM:** the commenter gets your message and link in a single DM. This is the simplest and most reliable mode.
   - **Followers only:** the commenter gets a DM with a **Send me the access** button inside the message. Tapping it checks whether they follow you. Followers get the link. Everyone else gets a "follow me first" message with **Open profile** and **I followed ✅** buttons that checks again.
-- **Links as tap-to-open buttons.** URLs in your link message are sent as buttons inside the DM (up to 3) and removed from the text. Some Android phones show a link as a preview card that can't be tapped; a button always works, on Android and iPhone. Name the buttons per automation (comma-separated, one per link, 20 characters each), or leave it empty for "Open link". A message without URLs is sent as plain text, and if Instagram rejects the buttons the original text with the links is sent instead.
-- **Public reply under the comment** ("Sent you a DM 📩"), so people know to look in their inbox or Message requests. Write several and one is picked at random, so replies don't all look identical.
+- **Links as tap-to-open buttons.** URLs in your link message are sent as buttons inside the DM (up to 3) and removed from the text. Some Android phones show a link as a preview card that can't be tapped; a button always works, on Android and iPhone. Each link gets its own button name in the editor (20 characters); empty means "Open link". A message without URLs is sent as plain text, and if Instagram rejects the buttons the original text with the links is sent instead.
+- **Public reply under the comment** ("Sent you a DM 📩"), so people know to look in their inbox or Message requests. Write up to five and one is picked at random, so replies don't all look identical.
 - **Pause / Resume / Delete** from the list, without editing anything.
 - **Live DM preview**, a phone-style mock-up of exactly what commenters will receive, updated as you type.
 
 **Dashboard and analytics**
-- **Home:** totals for comments, DMs sent, links delivered and conversion, with **week-over-week change**. Also a 7-day **comments vs DMs** chart, your **top automations**, and a **live activity feed**.
-- **Per-reel analytics:** everyone who commented, what they wrote, and what happened. The statuses are *Link sent*, *Asked to follow*, *Waiting for tap*, *No keyword*, *Paused* and *Failed*.
+- **Overview:** comments, DMs, links, conversion, people, follows, emails and time to claim for the last 7, 30 or 90 days, against the period before. Below that: the words people use, each automation's share, DMs and links per day, new people per day, where every comment ended up, a weekday and hour heatmap, the latest comments, the words your keywords miss, your most active people, and popular reels that have no automation yet.
+- **Comments:** every comment, DM and story reply, with search and filters.
+- **People:** everyone who commented, how often, what they got and their email.
+- **Updates on its own:** new comments show up within about 10 seconds, and a reel you just posted appears in the picker within about 30, without a refresh.
+- **Per-reel analytics:** everyone who commented, what they wrote, and what happened. The statuses are *Link sent*, *Asked to follow*, *Asked for email*, *Waiting for tap*, *No keyword*, *Paused* and *Failed*.
 - **CSV export** of a reel's commenters.
 - Password-protected, works on a phone, light theme.
 
@@ -285,22 +290,27 @@ Meta can only send webhooks to a **public HTTPS URL**. To test webhooks locally,
 ```
 app/
   (dash)/                     Password-protected dashboard (shared sidebar layout)
-    page.tsx                  Home: stats, chart, top automations, activity feed
+    page.tsx                  Overview: numbers, charts, automations, latest comments
+    comments/, people/        Searchable lists of comments and people
     automations/page.tsx      All automations: pause/resume, edit, delete
     automations/new/          Step 1: pick a reel
     automations/[mediaId]/    Settings + live DM preview + commenters + CSV export
   login/                      Password login
   api/webhook/route.ts        Meta webhook: verification (GET) + events (POST, signed)
+  api/pulse/                  Tells open pages when something new happened
   api/export/[mediaId]/       CSV export (login required)
   actions.ts                  Server actions: login, connect, save/pause/delete automation
   RuleForm.tsx                Automation editor with the phone preview
-  ui.tsx, icons.tsx           Stat tiles, badges, area chart (SVG), icons
+  charts.tsx, ui.tsx          Charts, tables, badges
+  Search.tsx                  Comment search (Cmd/Ctrl+K)
+  Live.tsx                    Keeps an open page up to date
 lib/
   bot.ts                      The automation logic (comment → DM → follow check → link)
   ig.ts                       Meta Graph API calls
   store.ts                    Redis: account, automations, events, de-duplication
   links.ts                    Turns URLs in a message into link buttons (unit-tested)
-  util.ts                     Pure helpers: keywords, signatures, analytics (unit-tested)
+  analytics.ts                All dashboard numbers (unit-tested)
+  util.ts                     Pure helpers: keywords, signatures (unit-tested)
   session.ts                  Signed session cookie
 tests/                      Unit tests (node --test)
 ```
@@ -312,6 +322,7 @@ tests/                      Unit tests (node --test)
 | `account` | Your Instagram account ID and username |
 | `rules` | One automation per reel |
 | `events:<reelId>` | The last 1,000 comments/DMs for that reel (for analytics) |
+| `rev` | A counter that goes up with every event, for live updates |
 | `pending:<user>` | Which reel a commenter is waiting on (expires in 7 days) |
 | `seen:<id>` | De-duplication of webhook deliveries (expires in 7 days) |
 
@@ -360,7 +371,6 @@ tests/                      Unit tests (node --test)
 - One Instagram account per deployment.
 - Reels only. Photos and carousels aren't listed in the picker.
 - Analytics keep the last 1,000 events per reel.
-- Chart days are cut at server time (UTC on Vercel).
 
 **Ideas welcome as PRs:**
 - Story-reply and DM-keyword automations

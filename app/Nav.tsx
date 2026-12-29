@@ -5,23 +5,39 @@ import { usePathname } from "next/navigation";
 import { Icon, type IconName } from "./icons";
 
 const LINKS: { href: string; label: string; icon: IconName }[] = [
-  { href: "/", label: "Home", icon: "home" },
+  { href: "/", label: "Overview", icon: "chart" },
+  { href: "/comments", label: "Comments", icon: "chat" },
+  { href: "/people", label: "People", icon: "people" },
   { href: "/automations", label: "Automations", icon: "bolt" },
-  { href: "/automations/new", label: "New automation", icon: "plus" },
+];
+const SUB = [
+  { href: "/automations", label: "All automations" },
+  { href: "/automations/new", label: "New from a reel" },
+  { href: "/automations/next-reel", label: "Next reel" },
+  { href: "/automations/dm-new", label: "DM or story reply" },
 ];
 
+/** Sidebar on a computer, floating dock on a phone. */
 export function Nav() {
   const path = usePathname();
-  // Most specific link wins, so /automations/new highlights "New automation", not "Automations".
-  const current = LINKS.filter((l) => (l.href === "/" ? path === "/" : path.startsWith(l.href))).at(-1)?.href;
+  const isNew = SUB.slice(1).some((s) => s.href === path);
   return (
     <nav aria-label="Main">
-      {LINKS.map((l) => (
-        <Link key={l.href} href={l.href} className={current === l.href ? "nav active" : "nav"} aria-current={current === l.href ? "page" : undefined}>
-          <Icon name={l.icon} />
-          {l.label}
-        </Link>
-      ))}
+      {LINKS.map((l) => {
+        const on = l.href === "/" ? path === "/" : path.startsWith(l.href);
+        return (
+          <Link key={l.href} href={l.href} className={on ? "nav active" : "nav"} aria-current={path === l.href ? "page" : undefined}>
+            <Icon name={l.icon} />
+            <span>{l.label}</span>
+          </Link>
+        );
+      })}
+      <div className="subnav">
+        {SUB.map((s) => {
+          const on = s.href === "/automations" ? path.startsWith(s.href) && !isNew : path === s.href;
+          return <Link key={s.href} href={s.href} className={on ? "active" : ""} aria-current={path === s.href ? "page" : undefined}>{s.label}</Link>;
+        })}
+      </div>
     </nav>
   );
 }

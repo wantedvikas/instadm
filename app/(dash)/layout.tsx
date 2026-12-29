@@ -1,9 +1,10 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { logout } from "../actions";
+import { loadProfile } from "../data";
 import { ConnectButton, SubmitButton } from "../Forms";
 import { Icon } from "../icons";
 import { Nav } from "../Nav";
+import { num } from "../ui";
 import { isLoggedIn } from "@/lib/session";
 import { getAccount } from "@/lib/store";
 
@@ -23,25 +24,21 @@ export default async function DashboardLayout({ children }: { children: React.Re
     );
   }
 
+  const profile = await loadProfile(account.igId);
+
   return (
     <div className="shell">
       <aside className="sidebar">
-        <Link href="/" className="brand">
-          <span className="logo">
-            <Icon name="send" size={17} />
+        <a href={`https://instagram.com/${account.username}`} target="_blank" rel="noreferrer" className="account">
+          <span className="logo"><Icon name="send" size={16} /></span>
+          <span className="cell-text">
+            <b>@{account.username}</b>
+            <small>{profile?.followers_count !== undefined ? `${num(profile.followers_count)} followers` : "Connected"}</small>
           </span>
-          InstaAutoDM
-        </Link>
+        </a>
         <Nav />
-        <div className="side-card">
-          <span className="avatar">{account.username[0]?.toUpperCase()}</span>
-          <a href={`https://instagram.com/${account.username}`} target="_blank" rel="noreferrer">
-            <strong>@{account.username}</strong>
-          </a>
-          <span className="badge good">Connected</span>
+        <div className="side-foot">
           <ConnectButton label="Reconnect" subtle />
-        </div>
-        <div className="side-links">
           <form action={logout}>
             <SubmitButton className="nav" pendingText="Logging out…">
               <Icon name="logout" />
